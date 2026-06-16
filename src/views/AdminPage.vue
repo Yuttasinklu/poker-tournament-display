@@ -37,7 +37,7 @@
         </label>
 
         <label class="field">
-          <span>Buy-in per player</span>
+          <span>Buy-in ticket</span>
           <input
             :value="state.buyInAmount"
             min="0"
@@ -48,7 +48,7 @@
         </label>
 
         <label class="field">
-          <span>Midas support ❤️</span>
+          <span>Midas seed / top-up stake ❤️</span>
           <input
             :value="state.supportAmount"
             min="0"
@@ -59,9 +59,12 @@
         </label>
 
         <div class="generated-prize-pool">
-          <span>Generated prize pool</span>
+          <span>Charity prize pool</span>
           <strong>{{ formatMoney(state.prizePool) }} THB</strong>
-          <small>{{ state.players.length }} players x {{ formatMoney(state.buyInAmount) }} + {{ formatMoney(state.supportAmount) }} Midas support ❤️</small>
+          <small>
+            {{ buyInPlayers.length }} buy-in tickets x {{ formatMoney(state.buyInAmount) }} +
+            {{ formatMoney(state.supportAmount) }} Midas seed ❤️
+          </small>
         </div>
 
         <label class="field">
@@ -112,8 +115,8 @@
         </div>
 
         <p class="formula-note">
-          Rewards are generated from the full buy-in pool plus Midas support ❤️. Update buy-in or player count to
-          recalculate.
+          Charity payouts follow the event poster: 1st place 60%, 2nd place 25%, and 3rd place 15%.
+          Free-ticket entries do not add to the pool.
         </p>
 
         <ol class="generated-prize-list">
@@ -262,6 +265,10 @@
 
         <form class="add-player-form" @submit.prevent="submitPlayer">
           <input v-model="playerName" autocomplete="off" placeholder="Player name" type="text" />
+          <select v-model="playerTicketType" aria-label="Ticket type">
+            <option value="buy-in">Buy-in ticket</option>
+            <option value="free">Free ticket</option>
+          </select>
           <button class="button button-primary" type="submit">Add Player</button>
         </form>
 
@@ -281,10 +288,19 @@
               />
               <span>
                 {{ player.eliminatedAt ? 'Eliminated' : 'Active' }}
+                · {{ player.ticketType === 'free' ? 'Free ticket' : 'Buy-in ticket' }}
                 <template v-if="player.reviveChips"> · Revived +{{ formatMoney(player.reviveChips) }}</template>
               </span>
             </div>
             <div class="row-actions">
+              <select
+                :aria-label="`Ticket type for ${player.name}`"
+                :value="player.ticketType"
+                @change="updatePlayerTicketType(player.id, readTicketType($event))"
+              >
+                <option value="buy-in">Buy-in</option>
+                <option value="free">Free</option>
+              </select>
               <button
                 v-if="!player.eliminatedAt"
                 class="button button-danger"
@@ -315,9 +331,9 @@
           </div>
         </div>
         <p>
-          Clear players, prize pool, rewards, and timer settings for a fresh tournament.
+          Restore Poker for Charity with 30,000 THB Midas seed, 300 THB buy-ins, and the free-ticket invited field.
         </p>
-        <button class="button button-danger" type="button" @click="resetTournament">Reset Tournament</button>
+        <button class="button button-danger" type="button" @click="seedCharityEvent">Seed Charity Event</button>
       </aside>
     </section>
   </main>
@@ -329,6 +345,7 @@ import { audioState, playEliminatedSound, toggleBgm } from '../audio'
 import {
   activePlayers,
   addPlayer,
+  buyInPlayers,
   connectStateFile,
   eliminatedPlayers,
   eliminatePlayer,
@@ -339,8 +356,8 @@ import {
   renamePlayer,
   removePlayer,
   resetTimer,
-  resetTournament,
   revivePlayer,
+  seedCharityEvent,
   sortedPlayers,
   startTimer,
   state,
@@ -352,8 +369,10 @@ import {
   updateStartingStack,
   updateSupportAmount,
   updateTournamentName,
+  updatePlayerTicketType,
   updateWinnerWheelTable,
   updateWheelChoices,
+  type TicketType,
 } from '../tournament'
 import { formatMoney } from '../utils/format'
 
@@ -362,9 +381,10 @@ defineEmits<{
 }>()
 
 const playerName = ref('')
+const playerTicketType = ref<TicketType>('buy-in')
 
 function submitPlayer() {
-  addPlayer(playerName.value)
+  addPlayer(playerName.value, playerTicketType.value)
   playerName.value = ''
 }
 
@@ -389,5 +409,9 @@ function readTextarea(event: Event) {
 
 function readChecked(event: Event) {
   return (event.target as HTMLInputElement).checked
+}
+
+function readTicketType(event: Event): TicketType {
+  return (event.target as HTMLSelectElement).value === 'free' ? 'free' : 'buy-in'
 }
 </script>

@@ -17,7 +17,7 @@
     <header class="display-header game-header">
       <div class="brand-lockup">
         <span class="brand-mark">♠</span>
-        <p class="eyebrow">Live Tournament</p>
+        <p class="eyebrow">Charity Invitational</p>
         <h1>{{ state.name }}</h1>
       </div>
       <div class="header-actions">
@@ -139,11 +139,11 @@
           <strong>{{ formatMoney(state.prizePool) }}</strong>
           <div class="pool-breakdown" aria-label="Prize pool breakdown">
             <div>
-              <small>Buy-in pool</small>
+              <small>{{ buyInPlayers.length }} buy-in tickets</small>
               <b>{{ formatMoney(buyInPool) }}</b>
             </div>
             <div class="pool-breakdown-support">
-              <small>Midas support ❤️</small>
+              <small>Midas seed ❤️</small>
               <b>{{ formatMoney(state.supportAmount) }}</b>
             </div>
           </div>
@@ -167,9 +167,9 @@
         <div class="section-heading">
           <div>
             <p class="eyebrow">Players</p>
-            <h2>Player list</h2>
+            <h2>The invited field</h2>
           </div>
-          <span class="count-pill">{{ state.players.length }} entries</span>
+          <span class="count-pill">{{ freeTicketPlayers.length }} free / {{ buyInPlayers.length }} buy-in</span>
         </div>
 
         <label v-if="state.players.length" class="player-search">
@@ -189,6 +189,7 @@
               <strong>{{ player.name }}</strong>
               <span>
                 {{ player.eliminatedAt ? 'Eliminated' : 'Active at table' }}
+                · {{ player.ticketType === 'free' ? 'Free ticket' : 'Buy-in ticket' }}
                 <template v-if="player.reviveChips"> · Revived +{{ formatMoney(player.reviveChips) }}</template>
               </span>
             </div>
@@ -221,7 +222,7 @@
         <div class="section-heading">
           <div>
             <p class="eyebrow">Rewards</p>
-            <h2>Paid places</h2>
+            <h2>Charity payouts</h2>
           </div>
         </div>
 
@@ -230,7 +231,7 @@
             <span class="place-medal">#{{ prize.place }}</span>
             <div class="prize-ticket">
               <span class="prize-suit" aria-hidden="true">{{ prize.place <= 3 ? '♦' : prize.place <= 5 ? '♥' : '♣' }}</span>
-              <small>{{ prize.place <= 3 ? 'Cash prize' : prize.place <= 5 ? 'Bonus reward' : 'Final payout' }}</small>
+              <small>{{ prize.place === 1 ? 'Top charity' : prize.place === 2 ? 'Second charity' : 'Third charity' }}</small>
               <strong>{{ prize.reward || 'TBD' }}</strong>
             </div>
           </li>
@@ -320,8 +321,11 @@ import {
   activePlayers,
   averageStack,
   bubblePlayersAway,
+  buyInPlayers,
+  buyInPool,
   clearWheelHistory,
   eliminatedPlayers,
+  freeTicketPlayers,
   eliminatePlayer,
   isBubbleTime,
   isInTheMoney,
@@ -350,7 +354,6 @@ const activeWinnerTable = ref<number | null>(null)
 const pendingEliminatePlayerId = ref<string | null>(null)
 const isFullscreen = ref(Boolean(document.fullscreenElement))
 const playerSearch = ref('')
-const buyInPool = computed(() => state.players.length * state.buyInAmount)
 const pendingEliminatePlayer = computed(() =>
   state.players.find((player) => player.id === pendingEliminatePlayerId.value) || null,
 )

@@ -59,6 +59,7 @@ body {
 
 button,
 input,
+select,
 textarea {
   font: inherit;
 }
@@ -68,6 +69,7 @@ button {
 }
 
 input,
+select,
 textarea {
   width: 100%;
   min-height: 40px;
@@ -84,6 +86,7 @@ textarea {
 }
 
 input:focus,
+select:focus,
 textarea:focus {
   border-color: var(--color-primary);
   box-shadow: 0 0 0 2px rgb(59 130 246 / 42%);
@@ -215,6 +218,11 @@ textarea:focus {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-sm);
+}
+
+.row-actions select {
+  width: auto;
+  min-width: 110px;
 }
 
 .timer-actions {
@@ -635,7 +643,7 @@ textarea:focus {
 }
 
 .add-player-form {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 0.3fr) auto;
   margin-bottom: var(--space-lg);
 }
 

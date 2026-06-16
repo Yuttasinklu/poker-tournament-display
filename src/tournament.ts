@@ -3,12 +3,14 @@ import { storageNamespace } from './storage'
 
 export type TimerStatus = 'idle' | 'running' | 'paused' | 'finished'
 export type WheelVariant = 'winner' | 'eliminated'
+export type TicketType = 'free' | 'buy-in'
 
 export interface Player {
   id: string
   name: string
   eliminatedAt: string | null
   reviveChips: number
+  ticketType: TicketType
 }
 
 export interface PrizePlace {
@@ -24,6 +26,7 @@ export interface PlayerRanking {
   rank: number | null
   reward: string
   status: 'active' | 'eliminated'
+  ticketType: TicketType
 }
 
 export interface WheelHistoryEntry {
@@ -57,9 +60,11 @@ export interface TournamentState {
 
 const storageKey = `${storageNamespace}:state`
 const saveFileName = 'poker-tournament-state.json'
-const defaultSupportAmount = 4000
+const defaultSupportAmount = 30000
+const defaultBuyInAmount = 300
 const defaultCountdownMinutes = 15
 const previousDefaultCountdownMinutes = 20
+const charityInvitedPlayers = ['Tazz', 'Tong', 'Mark', 'Fiat', 'Pungpond', 'Kevin', 'Poom', 'Prem']
 
 type PaidPlaceRule =
   | {
@@ -76,13 +81,9 @@ type PaidPlaceRule =
     }
 
 const paidPlaceRules: PaidPlaceRule[] = [
-  { place: 1, label: 'อันดับ 1', percentage: 45 },
-  { place: 2, label: 'อันดับ 2', percentage: 25 },
-  { place: 3, label: 'อันดับ 3', percentage: 15 },
-  { place: 4, label: 'อันดับ 4', fixedReward: 'บัตรนวด Aroma Healthland + เงิน 500 บาท' },
-  { place: 5, label: 'อันดับ 5', fixedReward: 'บัตรนวด Aroma Healthland + เงิน 200 บาท' },
-  { place: 6, label: 'อันดับ 6', percentage: 10 },
-  { place: 7, label: 'อันดับ 7', percentage: 5 },
+  { place: 1, label: '1st place', percentage: 60 },
+  { place: 2, label: '2nd place', percentage: 25 },
+  { place: 3, label: '3rd place', percentage: 15 },
 ]
 
 type TournamentFileHandle = {
@@ -104,8 +105,8 @@ declare global {
 }
 
 const defaultState: TournamentState = {
-  name: 'Poker Tournament',
-  buyInAmount: 0,
+  name: 'Poker for Charity',
+  buyInAmount: defaultBuyInAmount,
   supportAmount: defaultSupportAmount,
   prizePool: defaultSupportAmount,
   startingStack: 10000,
@@ -117,7 +118,7 @@ const defaultState: TournamentState = {
   remainingSeconds: defaultCountdownMinutes * 60,
   timerStatus: 'idle',
   timerUpdatedAt: Date.now(),
-  players: [],
+  players: createCharitySeedPlayers(),
   winnerWheelChoices: [
     '200 บาท - รับเงินสดทันที เกมยังไม่จบก็ได้ค่าขนมแล้ว',
     'ตาถัดไป + 1 BB - รวยนักก็เจ็บหน่อย รอบหน้าเพิ่ม Blind ของตัวเองอีก 1 BB',
@@ -182,7 +183,7 @@ function loadState(): TournamentState {
 function createDefaultState(): TournamentState {
   return {
     ...defaultState,
-    players: [],
+    players: createCharitySeedPlayers(),
     prizes: createGeneratedPrizes(defaultState.prizePool),
     winnerWheelChoices: [...defaultState.winnerWheelChoices],
     eliminatedWheelChoices: [...defaultState.eliminatedWheelChoices],
@@ -202,10 +203,19 @@ function normalizeState(savedState: Partial<TournamentState>): TournamentState {
   const countdownMinutes = shouldMigrateUntouchedTimer ? defaultState.countdownMinutes : savedCountdownMinutes
   const remainingSeconds = shouldMigrateUntouchedTimer ? defaultState.remainingSeconds : savedRemainingSeconds
   const players = Array.isArray(savedState.players) ? normalizePlayers(savedState.players) : []
-  const buyInAmount = normalizeMoneyValue(savedState.buyInAmount)
+  const shouldUseCharitySeed =
+    savedState.name === undefined ||
+    (savedState.name === 'Poker Tournament' &&
+      normalizeMoneyValue(savedState.buyInAmount) === 0 &&
+      (savedState.supportAmount === undefined || normalizeMoneyValue(savedState.supportAmount) === 4000) &&
+      (!Array.isArray(savedState.players) || savedState.players.length === 0))
+  const seededPlayers = shouldUseCharitySeed ? createCharitySeedPlayers() : players
+  const buyInAmount = shouldUseCharitySeed ? defaultState.buyInAmount : normalizeMoneyValue(savedState.buyInAmount)
   const supportAmount =
-    savedState.supportAmount === undefined ? defaultSupportAmount : normalizeMoneyValue(savedState.supportAmount)
-  const prizePool = calculatePrizePool(players.length, buyInAmount, supportAmount)
+    shouldUseCharitySeed || savedState.supportAmount === undefined
+      ? defaultSupportAmount
+      : normalizeMoneyValue(savedState.supportAmount)
+  const prizePool = calculatePrizePool(seededPlayers, buyInAmount, supportAmount)
   const startingStack =
     savedState.startingStack === undefined ? defaultState.startingStack : normalizeMoneyValue(savedState.startingStack)
   const reviveChips =
@@ -216,7 +226,7 @@ function normalizeState(savedState: Partial<TournamentState>): TournamentState {
   const winnerWheelTables = normalizeWinnerWheelTables(savedState)
 
   const normalized: TournamentState = {
-    name: savedState.name || defaultState.name,
+    name: shouldUseCharitySeed ? defaultState.name : savedState.name || defaultState.name,
     buyInAmount,
     supportAmount,
     prizePool,
@@ -229,7 +239,7 @@ function normalizeState(savedState: Partial<TournamentState>): TournamentState {
     remainingSeconds: Math.max(0, remainingSeconds),
     timerStatus: savedState.timerStatus || 'idle',
     timerUpdatedAt: Number(savedState.timerUpdatedAt) || Date.now(),
-    players,
+    players: seededPlayers,
     winnerWheelChoices: normalizeChoices(
       savedState.winnerWheelChoices,
       defaultState.winnerWheelChoices,
@@ -269,8 +279,19 @@ function normalizePlayers(players: unknown[]): Player[] {
       name: savedPlayer.name || 'Player',
       eliminatedAt: savedPlayer.eliminatedAt || null,
       reviveChips: normalizeMoneyValue(savedPlayer.reviveChips),
+      ticketType: savedPlayer.ticketType === 'free' ? 'free' : 'buy-in',
     }
   })
+}
+
+function createCharitySeedPlayers(): Player[] {
+  return charityInvitedPlayers.map((name) => ({
+    id: crypto.randomUUID(),
+    name,
+    eliminatedAt: null,
+    reviveChips: 0,
+    ticketType: 'free',
+  }))
 }
 
 function normalizeMoneyValue(value: unknown) {
@@ -321,8 +342,8 @@ function normalizeWinnerWheelTables(savedState: Partial<TournamentState>) {
   return [...defaultState.winnerWheelTables]
 }
 
-function calculatePrizePool(playerCount: number, buyInAmount: number, supportAmount: number) {
-  return Math.max(0, playerCount * buyInAmount + supportAmount)
+function calculatePrizePool(players: Player[], buyInAmount: number, supportAmount: number) {
+  return Math.max(0, buyInPlayersCount(players) * buyInAmount + supportAmount)
 }
 
 function createGeneratedPrizes(prizePool: number): PrizePlace[] {
@@ -330,7 +351,7 @@ function createGeneratedPrizes(prizePool: number): PrizePlace[] {
     const reward =
       rule.fixedReward !== undefined
         ? rule.fixedReward
-        : `รับเงิน ${rule.percentage}% ของ Buy-in pool (${formatThaiBaht(Math.round((prizePool * rule.percentage) / 100))})`
+        : `Donate ${rule.percentage}% to charity (${formatThaiBaht(Math.round((prizePool * rule.percentage) / 100))})`
 
     return {
       id: crypto.randomUUID(),
@@ -342,7 +363,7 @@ function createGeneratedPrizes(prizePool: number): PrizePlace[] {
 }
 
 function syncPrizePoolAndRewards() {
-  state.prizePool = calculatePrizePool(state.players.length, state.buyInAmount, state.supportAmount)
+  state.prizePool = calculatePrizePool(state.players, state.buyInAmount, state.supportAmount)
   state.prizes = createGeneratedPrizes(state.prizePool)
 }
 
@@ -388,6 +409,9 @@ let saveFileHandle: TournamentFileHandle | null = null
 
 export const activePlayers = computed(() => state.players.filter((player) => !player.eliminatedAt))
 export const eliminatedPlayers = computed(() => state.players.filter((player) => player.eliminatedAt))
+export const freeTicketPlayers = computed(() => state.players.filter((player) => player.ticketType === 'free'))
+export const buyInPlayers = computed(() => state.players.filter((player) => player.ticketType === 'buy-in'))
+export const buyInPool = computed(() => buyInPlayers.value.length * state.buyInAmount)
 export const paidPlaceCount = computed(() => state.prizes.length)
 export const bubblePlayersAway = computed(() => Math.max(0, activePlayers.value.length - paidPlaceCount.value))
 export const isInTheMoney = computed(() => state.players.length > 0 && activePlayers.value.length <= paidPlaceCount.value)
@@ -427,6 +451,7 @@ export const playerRankings = computed<PlayerRanking[]>(() => {
       rank,
       reward,
       status: 'eliminated' as const,
+      ticketType: player.ticketType,
     }
   })
 
@@ -437,6 +462,7 @@ export const playerRankings = computed<PlayerRanking[]>(() => {
       rank: null,
       reward: '',
       status: 'active' as const,
+      ticketType: player.ticketType,
     }))
     .sort((first, second) => first.name.localeCompare(second.name))
 
@@ -566,7 +592,11 @@ async function saveStateToConnectedFile() {
   }
 }
 
-export function addPlayer(name: string) {
+function buyInPlayersCount(players: Player[]) {
+  return players.filter((player) => player.ticketType === 'buy-in').length
+}
+
+export function addPlayer(name: string, ticketType: TicketType = 'buy-in') {
   const trimmedName = name.trim()
 
   if (!trimmedName) {
@@ -578,6 +608,7 @@ export function addPlayer(name: string) {
     name: trimmedName,
     eliminatedAt: null,
     reviveChips: 0,
+    ticketType,
   })
   syncPrizePoolAndRewards()
   persistState()
@@ -598,6 +629,18 @@ export function renamePlayer(playerId: string, name: string) {
   }
 
   player.name = trimmedName
+  persistState()
+}
+
+export function updatePlayerTicketType(playerId: string, ticketType: TicketType) {
+  const player = state.players.find((candidate) => candidate.id === playerId)
+
+  if (!player) {
+    return
+  }
+
+  player.ticketType = ticketType
+  syncPrizePoolAndRewards()
   persistState()
 }
 
@@ -793,7 +836,12 @@ export function resetTimer() {
 }
 
 export function resetTournament() {
-  state.players = []
+  seedCharityEvent()
+}
+
+export function seedCharityEvent() {
+  state.name = defaultState.name
+  state.players = createCharitySeedPlayers()
   state.buyInAmount = defaultState.buyInAmount
   state.supportAmount = defaultState.supportAmount
   state.prizePool = defaultState.prizePool
