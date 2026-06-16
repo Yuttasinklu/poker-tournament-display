@@ -148,17 +148,6 @@
             </div>
           </div>
         </article>
-        <article
-          class="metric metric--itm"
-          :class="{
-            'metric--bubble': isBubbleTime,
-            'metric--paid': isInTheMoney,
-          }"
-        >
-          <span>{{ itmStatusLabel }}</span>
-          <strong>{{ itmStatusValue }}</strong>
-          <small>{{ paidPlaceCount }} paid places</small>
-        </article>
       </div>
     </section>
 
@@ -320,7 +309,6 @@ import {
   addWheelHistory,
   activePlayers,
   averageStack,
-  bubblePlayersAway,
   buyInPlayers,
   buyInPool,
   clearWheelHistory,
@@ -330,7 +318,6 @@ import {
   isBubbleTime,
   isInTheMoney,
   pauseTimer,
-  paidPlaceCount,
   playerRankings,
   resetTimer,
   revivePlayer,
@@ -373,19 +360,6 @@ const activeWinnerEyebrow = computed(() =>
     : 'Round winner',
 )
 const shouldShowWinnerTableIndex = computed(() => tableNumbers.value.length > 1)
-const itmStatusLabel = computed(() => {
-  if (!state.players.length) return 'ITM Watch'
-  if (isInTheMoney.value) return 'Paid Places Locked'
-  if (isBubbleTime.value) return 'Bubble Time'
-  return 'To The Money'
-})
-const itmStatusValue = computed(() => {
-  if (!state.players.length) return 'Waiting'
-  if (isInTheMoney.value) return 'ITM'
-  if (isBubbleTime.value) return '1 out'
-  return `${bubblePlayersAway.value} out`
-})
-
 const filteredPlayers = computed(() => {
   const query = playerSearch.value.trim().toLowerCase()
 

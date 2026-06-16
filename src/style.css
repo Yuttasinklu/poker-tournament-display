@@ -1410,7 +1410,7 @@ textarea:focus {
 }
 
 .chip-strip {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(14px, 2vw, 28px);
 }
 
@@ -1501,28 +1501,6 @@ textarea:focus {
   transform: rotate(0deg);
 }
 
-.tournament-display .metric--itm {
-  background:
-    radial-gradient(circle at 50% 18%, rgb(255 255 255 / 16%), transparent 26%),
-    linear-gradient(180deg, #d4d9df, #79818c);
-  transform: rotate(-1deg);
-}
-
-.tournament-display .metric--bubble {
-  color: var(--color-canvas-light);
-  background:
-    radial-gradient(circle at 50% 18%, rgb(255 255 255 / 16%), transparent 26%),
-    linear-gradient(180deg, #ff5870, #9a2435);
-  animation: bubble-pulse 1300ms ease-in-out infinite;
-}
-
-.tournament-display .metric--paid {
-  background:
-    radial-gradient(circle at 50% 18%, rgb(255 255 255 / 22%), transparent 26%),
-    linear-gradient(180deg, #27e89e, #078a5c);
-  animation: paid-glow 1700ms ease-in-out infinite;
-}
-
 .tournament-display .metric::before {
   display: none;
 }
@@ -1535,12 +1513,7 @@ textarea:focus {
 .tournament-display .metric--out span,
 .tournament-display .metric--out strong,
 .tournament-display .metric--pool span,
-.tournament-display .metric--pool strong,
-.tournament-display .metric--bubble span,
-.tournament-display .metric--bubble strong,
-.tournament-display .metric--paid span,
-.tournament-display .metric--paid strong,
-.tournament-display .metric--paid small {
+.tournament-display .metric--pool strong {
   color: var(--color-canvas-light);
 }
 
